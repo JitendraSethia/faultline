@@ -19,8 +19,8 @@ import { getEnv } from "../src/lib/env";
 
 // The seed script is a plain Node process, so it does not get Next.js's
 // automatic .env.local loading. Load it explicitly, .env.local first.
-loadEnv({ path: ".env.local" });
-loadEnv({ path: ".env" });
+loadEnv({ path: ".env.local", quiet: true });
+loadEnv({ path: ".env", quiet: true });
 
 const BATCH_SIZE = 400;
 

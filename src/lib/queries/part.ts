@@ -69,7 +69,7 @@ export const PART_NEIGHBOURS_QUERY = `
  * answer to "how far down is this".
  */
 export const PART_PRODUCTS_QUERY = `
-  MATCH path = (product:Product)-[:CONTAINS*1..6]->(:Part {partNumber: $partNumber})
+  MATCH path = (:Part {partNumber: $partNumber})<-[:CONTAINS*1..6]-(product:Product)
   WITH product, min(length(path)) AS hops
   RETURN product.sku AS sku,
          product.name AS name,

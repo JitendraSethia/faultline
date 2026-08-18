@@ -155,10 +155,26 @@ export const REGION_MATERIAL_PARTS_QUERY = `
  * recursive common table expression, and the query has to be re-planned every
  * time the bill of materials gets a level deeper.
  */
+/**
+ * A note on the direction these traversals are written in.
+ *
+ * `(a)-[:CONTAINS*1..6]->(b)` and `(b)<-[:CONTAINS*1..6]-(a)` mean exactly the
+ * same thing, and on a small graph they usually plan the same way. Against the
+ * real instance they did not: written product-first, the planner expanded
+ * forward from all eleven products, which fans out combinatorially through a
+ * board with two hundred children, and the query took 3.2 seconds for 31 seed
+ * parts. Written from the seed - which the caller has already bound by
+ * partNumber, so it is an index seek - the same query returns the same rows in
+ * about 100 ms of server time.
+ *
+ * So: every traversal in this file starts from the node the caller named, and
+ * expands outward. It costs nothing to write and it is the difference between a
+ * demo that feels instant and one that does not.
+ */
 export const ANCESTOR_PARTS_QUERY = `
   MATCH (seed:Part)
   WHERE seed.partNumber IN $seedPartNumbers
-  MATCH (ancestor:Part)-[:CONTAINS*1..6]->(seed)
+  MATCH (seed)<-[:CONTAINS*1..6]-(ancestor:Part)
   RETURN DISTINCT ancestor.partNumber AS partNumber,
                   ancestor.name AS name,
                   ancestor.category AS category`;
@@ -167,7 +183,7 @@ export const ANCESTOR_PARTS_QUERY = `
 export const AFFECTED_PRODUCTS_QUERY = `
   MATCH (seed:Part)
   WHERE seed.partNumber IN $seedPartNumbers
-  MATCH path = (product:Product)-[:CONTAINS*1..6]->(seed)
+  MATCH path = (seed)<-[:CONTAINS*1..6]-(product:Product)
   WITH product, seed, min(length(path)) AS hops
   WITH product,
        collect({partNumber: seed.partNumber, hops: hops}) AS via,
@@ -231,16 +247,13 @@ export const TOTAL_REVENUE_QUERY = `
 // ---------------------------------------------------------------------------
 
 export async function simulateFacilityShock(facilityId: string): Promise<Simulation> {
-  const target = await readOne<Record<string, unknown>>(FACILITY_TARGET_QUERY, { facilityId });
-  if (!target) throw new AppError("NOT_FOUND", `No facility with id "${facilityId}".`);
-
-  const regionCode = String(target.regionCode);
-
-  const [directRows, materials, disruptions] = await Promise.all([
+  // Wave one. Neither of these depends on the other, so they go together.
+  const [target, directRows] = await Promise.all([
+    readOne<Record<string, unknown>>(FACILITY_TARGET_QUERY, { facilityId }),
     readRows<Record<string, unknown>>(FACILITY_DIRECT_PARTS_QUERY, { facilityId }),
-    readRows<Record<string, unknown>>(REGION_MATERIALS_QUERY, { regionCode }),
-    readRows<Record<string, unknown>>(REGION_DISRUPTIONS_QUERY, { regionCode }),
   ]);
+
+  if (!target) throw new AppError("NOT_FOUND", `No facility with id "${facilityId}".`);
 
   const simulationTarget: SimulationTarget = {
     kind: "Facility",
@@ -260,19 +273,18 @@ export async function simulateFacilityShock(facilityId: string): Promise<Simulat
     },
   };
 
-  return assemble(simulationTarget, directRows.map(toAffectedPart), materials, disruptions);
+  return assemble(simulationTarget, directRows.map(toAffectedPart), String(target.regionCode));
 }
 
 export async function simulateRegionShock(regionCode: string): Promise<Simulation> {
-  const target = await readOne<Record<string, unknown>>(REGION_TARGET_QUERY, { regionCode });
-  if (!target) throw new AppError("NOT_FOUND", `No region with code "${regionCode}".`);
-
-  const [madeHere, viaMaterials, materials, disruptions] = await Promise.all([
+  // Wave one: the region code is the input, so all three go together.
+  const [target, madeHere, viaMaterials] = await Promise.all([
+    readOne<Record<string, unknown>>(REGION_TARGET_QUERY, { regionCode }),
     readRows<Record<string, unknown>>(REGION_DIRECT_PARTS_QUERY, { regionCode }),
     readRows<Record<string, unknown>>(REGION_MATERIAL_PARTS_QUERY, { regionCode }),
-    readRows<Record<string, unknown>>(REGION_MATERIALS_QUERY, { regionCode }),
-    readRows<Record<string, unknown>>(REGION_DISRUPTIONS_QUERY, { regionCode }),
   ]);
+
+  if (!target) throw new AppError("NOT_FOUND", `No region with code "${regionCode}".`);
 
   // A part can be hit both ways at once - built in the region *and* dependent on
   // a material the region supplies. Keep the worse of the two rather than
@@ -300,7 +312,7 @@ export async function simulateRegionShock(regionCode: string): Promise<Simulatio
   };
 
   const direct = [...byPartNumber.values()].sort((a, b) => b.lostSharePct - a.lostSharePct);
-  return assemble(simulationTarget, direct, materials, disruptions);
+  return assemble(simulationTarget, direct, regionCode);
 }
 
 /**
@@ -310,9 +322,29 @@ export async function simulateRegionShock(regionCode: string): Promise<Simulatio
 async function assemble(
   target: SimulationTarget,
   directParts: AffectedPart[],
-  materialRows: Record<string, unknown>[],
-  disruptionRows: Record<string, unknown>[],
+  regionCode: string,
 ): Promise<Simulation> {
+  const seedPartNumbers = directParts.map((part) => part.partNumber);
+  const hasSeeds = seedPartNumbers.length > 0;
+
+  // One round trip for everything that can be known at this point. Against an
+  // instance with a ~1 second round-trip time the query cost is almost
+  // irrelevant next to the number of times we go and ask - so the work is
+  // arranged into as few waves as the data dependencies allow. This is wave
+  // two of three; the caller did wave one, and the diagram's edges are wave
+  // three, because they depend on which nodes survive selection.
+  const [materialRows, disruptionRows, totalRevenueRow, ancestorRows, productRows] = await Promise.all([
+    readRows<Record<string, unknown>>(REGION_MATERIALS_QUERY, { regionCode }),
+    readRows<Record<string, unknown>>(REGION_DISRUPTIONS_QUERY, { regionCode }),
+    readOne<{ totalMonthlyRevenueUsd: unknown }>(TOTAL_REVENUE_QUERY),
+    hasSeeds
+      ? readRows<Record<string, unknown>>(ANCESTOR_PARTS_QUERY, { seedPartNumbers })
+      : Promise.resolve([] as Record<string, unknown>[]),
+    hasSeeds
+      ? readRows<Record<string, unknown>>(AFFECTED_PRODUCTS_QUERY, { seedPartNumbers })
+      : Promise.resolve([] as Record<string, unknown>[]),
+  ]);
+
   const materials = materialRows.map((row) => ({
     materialId: String(row.materialId),
     name: String(row.name),
@@ -329,12 +361,11 @@ async function assemble(
     summary: String(row.summary),
   }));
 
-  const totalRevenueRow = await readOne<{ totalMonthlyRevenueUsd: unknown }>(TOTAL_REVENUE_QUERY);
   const totalMonthlyRevenueUsd = num(totalRevenueRow?.totalMonthlyRevenueUsd);
 
-  // Nothing is made here, so nothing propagates. Return the empty result rather
-  // than issuing three more queries that can only come back empty.
-  if (directParts.length === 0) {
+  // Nothing is made here and no material sourced here reaches a part, so
+  // nothing propagates.
+  if (!hasSeeds) {
     return {
       target,
       directParts: [],
@@ -352,13 +383,6 @@ async function assemble(
       graph: { nodes: [], edges: [], truncated: false },
     };
   }
-
-  const seedPartNumbers = directParts.map((part) => part.partNumber);
-
-  const [ancestorRows, productRows] = await Promise.all([
-    readRows<Record<string, unknown>>(ANCESTOR_PARTS_QUERY, { seedPartNumbers }),
-    readRows<Record<string, unknown>>(AFFECTED_PRODUCTS_QUERY, { seedPartNumbers }),
-  ]);
 
   const lossByPartNumber = new Map(directParts.map((part) => [part.partNumber, part]));
 

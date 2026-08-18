@@ -29,8 +29,8 @@ import type { GraphEdge, GraphNode, SimulationGraph } from "@/lib/domain/types";
 
 const BAND_HEIGHT = 104;
 const NODE_HEIGHT = 44;
-const NODE_MIN_WIDTH = 132;
-const NODE_GAP = 18;
+const NODE_MIN_WIDTH = 124;
+const NODE_GAP = 14;
 const SIDE_PADDING = 28;
 /** Above this, a stratum stops being legible and starts being wallpaper. */
 const MAX_NODES_PER_TIER = 12;
@@ -214,7 +214,8 @@ export function StrataDiagram({ graph, scenarioKey }: { graph: SimulationGraph; 
           ))}
         </div>
 
-        <div className="min-w-0 flex-1 overflow-x-auto">
+        {/* A wide rupture scrolls rather than shrinking to illegibility. */}
+        <div className="relative min-w-0 flex-1 overflow-x-auto">
           <svg
             key={scenarioKey}
             width={width}
@@ -339,6 +340,7 @@ export function StrataDiagram({ graph, scenarioKey }: { graph: SimulationGraph; 
       </div>
 
       <div className="flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-rule px-4 py-3">
+        <span className="sr-only">Scroll the diagram horizontally to see every node.</span>
         <Legend swatch="var(--color-magma)" label="Supply removed" />
         <Legend swatch="var(--color-rule-bright)" label="Carries the damage upward" />
         <Legend swatch="var(--color-sulphur)" label="Reached through a raw material" />

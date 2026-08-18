@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useApi } from "@/lib/client/api";
 import { Panel, RiskScore, ScrollArea, StateBlock, Stat, Tag, Td, Th } from "@/components/ui";
 import { count, money } from "@/lib/format";
-import type { ConcentrationFinding, Overview, SoleSourceFinding } from "@/lib/domain/types";
+import type { ConcentrationFinding, Overview, RegionExposure, SoleSourceFinding } from "@/lib/domain/types";
 
 /**
  * The overview opens with a finding, not a stat grid.
@@ -17,6 +17,9 @@ import type { ConcentrationFinding, Overview, SoleSourceFinding } from "@/lib/do
 export default function OverviewPage() {
   const overview = useApi<Overview>("/api/overview");
   const risks = useApi<{ soleSource: SoleSourceFinding[]; concentration: ConcentrationFinding[] }>("/api/risks?limit=6");
+  // Fetched separately from the counters: it is the slowest query in the app,
+  // and there is no reason for the headline numbers to wait for it.
+  const regions = useApi<RegionExposure[]>("/api/regions?limit=8");
 
   if (overview.error) {
     return (
@@ -134,7 +137,7 @@ export default function OverviewPage() {
       <div className="grid gap-6 lg:grid-cols-[1.35fr_1fr]">
         {/* ------------------------------------------------------ Region exposure */}
         <Panel
-          eyebrow="Ranked by revenue that depends on them"
+          eyebrow="Revenue x worst supply gap, the same weighting the simulator uses"
           title="Most exposed regions"
           bodyClassName=""
           action={
@@ -143,8 +146,22 @@ export default function OverviewPage() {
             </Link>
           }
         >
-          {overview.loading ? (
-            <StateBlock state="loading" title="Tracing exposure" />
+          {regions.error ? (
+            <StateBlock
+              state="error"
+              title="Could not rank regions"
+              message={regions.error.message}
+              action={
+                <button
+                  onClick={regions.reload}
+                  className="rounded-xs border border-rule-bright px-2.5 py-1.5 font-mono text-[11px] uppercase tracking-[0.1em] text-lichen hover:text-bone"
+                >
+                  Try again
+                </button>
+              }
+            />
+          ) : regions.loading ? (
+            <StateBlock state="loading" title="Weighting every region against the full bill of materials" />
           ) : (
             <ScrollArea>
               <table className="w-full min-w-[560px] border-collapse">
@@ -158,7 +175,7 @@ export default function OverviewPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {(overview.data?.topExposedRegions ?? []).map((region) => (
+                  {(regions.data ?? []).map((region) => (
                     <tr key={region.code} className="group transition-colors hover:bg-shelf/60">
                       <Td>
                         <Link href={`/simulate?kind=region&id=${encodeURIComponent(region.code)}`} className="block">
@@ -229,7 +246,7 @@ export default function OverviewPage() {
                   {finding.sameOwner && <Tag tone="loss">same owner</Tag>}
                   {finding.sameRegion && <Tag tone="caution">same region</Tag>}
                   <span className="text-[11px] text-lichen-dim">
-                    {finding.supplierCount} suppliers · {finding.ultimateOwners.join(", ")}
+                    {finding.suppliers.join(" + ")} → {finding.ultimateOwners.join(", ")}
                   </span>
                 </div>
               </div>

@@ -5,7 +5,7 @@ The assignment says explicitly: *"Use of AI coding assistants is fine — you mu
 be able to explain and defend every part of your submission."* This is that
 defence.
 
-Read it once end to end, then re-read §1, §3 and §12 the morning of.
+Read it once end to end, then re-read §1, §3, §12 and §13 the morning of.
 
 ---
 
@@ -22,9 +22,10 @@ Read it once end to end, then re-read §1, §3 and §12 the morning of.
 9. [The seed pipeline](#9-the-seed-pipeline)
 10. [The frontend and the diagram](#10-the-frontend-and-the-diagram)
 11. [Performance, security, and failure](#11-performance-security-and-failure)
-12. [Hard questions, honest answers](#12-hard-questions-honest-answers)
-13. [Demo script](#13-demo-script)
-14. [Glossary](#14-glossary)
+12. [Four things that broke, and what each taught](#12-four-things-that-broke-and-what-each-taught)
+13. [Hard questions, honest answers](#13-hard-questions-honest-answers)
+14. [Demo script](#14-demo-script)
+15. [Glossary](#15-glossary)
 
 ---
 
@@ -595,13 +596,20 @@ stops a slow first response from overwriting a fast second one.
 
 **Q: What's the slowest query and why?**
 
-`REGION_EXPOSURE` on the dashboard. It runs a variable-length traversal from
-roughly 1,400 seed parts up to products, for every region. At this dataset size
-it's around a second; it's cached for 60 seconds.
+The part-to-product closure, `PART_PRODUCT_CLOSURE` — about 4 seconds. It is the
+only traversal in the app with no bound node to start from: it expands forward
+from all eleven products through the entire bill of materials, because the
+dashboard needs the answer for every part at once.
 
-At real scale I'd precompute it — a nightly job writing a `Region -[:EXPOSES]-> Product`
-edge with the revenue on it, turning a traversal into a lookup. That's the
-standard graph answer: materialise the expensive traversal as an edge.
+Two things follow from that. It lives on its own endpoint (`/api/regions`) so
+the dashboard counters paint without waiting for it, and it is cached for 60
+seconds.
+
+At real scale I'd precompute it — a nightly job writing a
+`Region -[:EXPOSES {revenueAtRisk}]-> Product` edge, turning the traversal into a
+lookup. That is the standard graph answer: materialise the expensive traversal
+as an edge. It is worth it precisely because this data changes daily and is read
+constantly.
 
 **Q: How would this scale to a million parts?**
 
@@ -648,7 +656,134 @@ the pure/impure split in the seed pipeline exists partly for testability.
 
 ---
 
-## 12. Hard questions, honest answers
+## 12. Four things that broke, and what each taught
+
+**This is your best material.** It is the honest answer to "what was hard",
+"walk me through a bug you fixed", and "how do you know it works". Candidates
+who can only describe what they built sound like they followed a recipe;
+candidates who can describe what broke sound like they built it.
+
+Every one of these was found by running against the live instance, not by
+reading the code.
+
+### 12.1 A query that returned `200 OK` and no data
+
+The dashboard's region table was empty in production while every other page
+worked. The endpoint returned `200`. Nothing logged an error.
+
+The cause was one line:
+
+```cypher
+WITH region, facilities, materials, builtHere + collect(DISTINCT materialPart) AS seeds
+```
+
+That combines a grouping key (`builtHere`) and an aggregate (`collect(...)`)
+inside a *single expression*. Neo4j accepts it. CognoDB's openCypher engine
+evaluates the whole expression to `null` — so `seeds` was null, `UNWIND null`
+produced zero rows, every region fell out of the result, and the query
+succeeded at returning nothing.
+
+**How I found it:** built the query up stage by stage against the real instance
+and printed the row count at each step. Stages A through D returned 5 rows;
+stage E returned 0. Then reproduced it in six lines in isolation to confirm the
+cause rather than guessing.
+
+**The fix:** aggregate in one projection, concatenate in the next.
+
+```cypher
+WITH region, facilities, materials, builtHere, collect(DISTINCT materialPart) AS viaMaterial
+WITH region, facilities, materials, builtHere + viaMaterial AS seeds
+```
+
+**What it taught:** "openCypher compatible" is not the same as "Neo4j
+compatible", and the dangerous incompatibilities are the silent ones. A query
+that errors tells you something is wrong; one that returns null does not. The
+codebase now keeps aggregates in their own projection as a rule.
+
+*If they ask why you didn't catch it in testing:* fair, and the answer is that
+an integration test asserting each query returns a non-empty result set would
+have caught it immediately. That is item 4 on the test list in §11 for exactly
+this reason.
+
+### 12.2 Traversal direction cost 3×
+
+`(product)-[:CONTAINS*1..6]->(seed)` and `(seed)<-[:CONTAINS*1..6]-(product)`
+are semantically identical. They were not equally fast:
+
+| Formulation | Time, 31 seed parts |
+| --- | --- |
+| product-first | 3,230 ms |
+| seed-first | **1,077 ms** |
+
+Written product-first, the planner expanded forward from all eleven products,
+which fans out combinatorially through a board with ~200 children, then filtered
+to paths ending at a seed. Written seed-first, it starts from an index seek on
+`partNumber` and expands backward — where each part has only a handful of
+parents. The second number is almost entirely network latency; server time
+dropped to about 100 ms.
+
+**What it taught:** in a graph, *start from what you know*. The bound node
+should be on the left. Every traversal in the app now does this; the one
+exception is the global part-to-product closure, which genuinely has no bound
+side, and that is exactly why it is the slowest query and has its own endpoint.
+
+### 12.3 Round trips, not query cost, were the budget
+
+`RETURN 1` takes ~950 ms against this instance. That is pure round-trip latency.
+
+This inverted the whole optimisation strategy: shaving milliseconds off Cypher
+was pointless next to reducing how many times the app goes and asks. The
+simulator was restructured from five sequential stages into three waves of
+concurrent queries, and the dashboard's expensive query moved to its own
+endpoint so the counters do not wait for it.
+
+| | Before | After |
+| --- | --- | --- |
+| Region shock, cold | 7.7 s | **4.5 s** |
+| Plant shock, cold | 5.4 s | **3.3 s** |
+| Cached | — | **~17 ms** |
+
+**What it taught:** measure before optimising, and measure the right thing. I
+wrote `npm run profile` for this — it times every query and flags the slow ones
+— because "it feels slow" is not a diagnosis. *Mention the profiling script;
+it is a strong signal.*
+
+*If they ask why latency is 950 ms:* the free instance is in a distant region
+from where I am. In production you would co-locate the app and the database, and
+that number would be single-digit milliseconds — at which point the concurrency
+work still helps but matters far less.
+
+### 12.4 A modelling bug the UI exposed
+
+The risk register was showing findings that read "**1 suppliers** · Meridian
+Technik AG". A finding about two vendors sharing an owner, with one vendor in
+it, is nonsense.
+
+Two separate mistakes:
+
+1. **The data was wrong.** I had modelled Plzen and Wroclaw as two *plants of one
+   supplier*. That is not the interesting case — nobody is fooled when a vendor
+   lists two of its own addresses. The finding is about two separate vendor
+   numbers with separate invoices in separate countries. Wroclaw Passive Line is
+   now its own supplier under the same parent.
+2. **The query was too loose.** `facilityCount >= 2 AND ownerCount = 1` catches
+   any part built at two plants of a single supplier, which is single-vendor
+   sourcing, not hidden concentration. Tightened to
+   `supplierCount >= 2 AND ownerCount = 1`.
+
+I also added a severity ordering, because a part whose vendors share an owner
+*and* a region is strictly worse than one where only one of those is true — you
+lose corporate independence and geographic independence together. That change
+moved the genuinely interesting findings (the Kumamoto image sensor and camera
+module, flagged on both counts) from row 45 to row 1.
+
+**What it taught:** the UI is a test. Rendering "1 suppliers" made a modelling
+error visible that reading the Cypher had not. Worth saying out loud — it is an
+argument for building the interface early rather than last.
+
+---
+
+## 13. Hard questions, honest answers
 
 **"How much of this did you write versus the AI?"**
 
@@ -717,7 +852,7 @@ seven labels was the best decision in the project.
 
 ---
 
-## 13. Demo script
+## 14. Demo script
 
 Six minutes. Practise it — a fumbled demo undoes a good codebase.
 
@@ -769,7 +904,7 @@ failure path.
 
 ---
 
-## 14. Glossary
+## 15. Glossary
 
 Terms you'll be using; make sure they're second nature.
 

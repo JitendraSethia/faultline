@@ -173,7 +173,18 @@ export const SUPPLIERS: SupplierSpec[] = [
     id: "SUP-PPC", name: "Plzen Passive Components", hqRegionCode: "CZ-PLZ", parentId: "SUP-MDT", financialGrade: "A", foundedYear: 1994,
     facilities: [
       { id: "FAC-PPC-PLZ1", name: "Plzen MLCC Plant", regionCode: "CZ-PLZ", capabilities: ["passive-components"], capacityIndex: 62, headcount: 1800, requalificationWeeks: 10 },
-      { id: "FAC-PPC-WRO1", name: "Wroclaw Passive Line", regionCode: "PL-WRO", capabilities: ["passive-components"], capacityIndex: 48, headcount: 1300, requalificationWeeks: 10 },
+    ],
+  },
+  {
+    // A separate legal entity with its own vendor number, in a different
+    // country, under the same parent as Plzen. This is the shape the whole
+    // concentration finding is about: a buyer sees two suppliers and two
+    // jurisdictions, and one board controls both. Modelling it as two plants of
+    // one supplier would have been a much weaker claim - nobody is fooled by a
+    // vendor listing two of its own addresses.
+    id: "SUP-WPL", name: "Wroclaw Passive Line", hqRegionCode: "PL-WRO", parentId: "SUP-MDT", financialGrade: "A", foundedYear: 2001,
+    facilities: [
+      { id: "FAC-PPC-WRO1", name: "Wroclaw Passive Plant", regionCode: "PL-WRO", capabilities: ["passive-components"], capacityIndex: 48, headcount: 1300, requalificationWeeks: 10 },
     ],
   },
 

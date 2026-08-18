@@ -29,7 +29,7 @@ export const SOLE_SOURCE_QUERY = `
   WHERE substitution.qualified
   WITH part, made, facility, supplier, region, count(alternate) AS qualifiedAlternates
 
-  OPTIONAL MATCH (product:Product)-[:CONTAINS*1..6]->(part)
+  OPTIONAL MATCH (part)<-[:CONTAINS*1..6]-(product:Product)
   WITH part, made, facility, supplier, region, qualifiedAlternates,
        collect(DISTINCT product) AS products
 
@@ -86,15 +86,25 @@ export const CONCENTRATION_QUERY = `
        collect(DISTINCT owner.name) AS ultimateOwners,
        collect(DISTINCT supplier.name) AS suppliers,
        collect(DISTINCT region.name + ', ' + region.country) AS regions
-  WHERE facilityCount >= 2 AND (ownerCount = 1 OR regionCount = 1)
+  // Two distinct findings, deliberately not merged:
+  //
+  //   sameOwner  - two or more *separate vendors* whose ownership chains end at
+  //                one company. The vendor count matters: a part built at two
+  //                plants of a single supplier was never dual-sourced, so
+  //                flagging it would be noise, not insight.
+  //   sameRegion - two or more plants, whoever owns them, in one geography.
+  //                Independent owners are no defence against an earthquake.
+  WHERE (supplierCount >= 2 AND ownerCount = 1)
+     OR (facilityCount >= 2 AND regionCount = 1)
 
-  OPTIONAL MATCH (product:Product)-[:CONTAINS*1..6]->(part)
+  OPTIONAL MATCH (part)<-[:CONTAINS*1..6]-(product:Product)
   WITH part, facilityCount, supplierCount, ownerCount, regionCount,
        ultimateOwners, suppliers, regions, collect(DISTINCT product) AS products
 
   RETURN part.partNumber AS partNumber,
          part.name AS name,
          part.category AS category,
+         facilityCount,
          supplierCount,
          ownerCount,
          regionCount,
@@ -104,8 +114,17 @@ export const CONCENTRATION_QUERY = `
          suppliers,
          regions,
          size(products) AS productCount,
-         reduce(total = 0.0, p IN products | total + p.monthlyRevenueUsd) AS revenueExposedUsd
-  ORDER BY revenueExposedUsd DESC, partNumber
+         reduce(total = 0.0, p IN products | total + p.monthlyRevenueUsd) AS revenueExposedUsd,
+         // Severity, so the ordering reflects how bad a finding is rather than
+         // only how much revenue sits above it. Two vendors that share an owner
+         // *and* a region is strictly worse than either alone: you lose the
+         // corporate independence and the geographic independence together.
+         (CASE
+            WHEN supplierCount >= 2 AND ownerCount = 1 AND regionCount = 1 THEN 2
+            WHEN supplierCount >= 2 AND ownerCount = 1 THEN 1
+            ELSE 0
+          END) AS severity
+  ORDER BY severity DESC, revenueExposedUsd DESC, partNumber
   LIMIT $limit`;
 
 export async function getSoleSourceFindings(limit = 40): Promise<SoleSourceFinding[]> {
@@ -137,6 +156,7 @@ export async function getConcentrationFindings(limit = 40): Promise<Concentratio
     partNumber: String(row.partNumber),
     name: String(row.name),
     category: String(row.category),
+    facilityCount: num(row.facilityCount),
     supplierCount: num(row.supplierCount),
     ownerCount: num(row.ownerCount),
     regionCount: num(row.regionCount),

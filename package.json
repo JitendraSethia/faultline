@@ -11,7 +11,9 @@
     "seed:check": "tsx scripts/seed.ts --check",
     "seed:keep": "tsx scripts/seed.ts --keep",
     "typecheck": "tsc --noEmit",
-    "cypher:export": "tsx scripts/export-cypher.ts"
+    "cypher:export": "tsx scripts/export-cypher.ts",
+    "profile": "tsx scripts/profile.ts",
+    "screenshots": "tsx scripts/screenshots.ts"
   },
   "dependencies": {
     "neo4j-driver": "^6.2.0",
@@ -28,6 +30,7 @@
     "dotenv": "^17.4.2",
     "eslint": "^9",
     "eslint-config-next": "16.3.1",
+    "playwright": "^1.62.1",
     "tailwindcss": "^4",
     "tsx": "^4.23.12",
     "typescript": "^5"

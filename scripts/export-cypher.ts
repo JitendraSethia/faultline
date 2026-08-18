@@ -46,12 +46,20 @@ const SECTIONS: Section[] = [
         cypher: overview.CONCENTRATION_COUNT_QUERY,
       },
       { name: "BOM_DEPTH", purpose: "The deepest product-to-leaf chain, measured rather than assumed.", cypher: overview.BOM_DEPTH_QUERY },
+      { name: "REGION_META", purpose: "Region attributes, for display.", cypher: overview.REGION_META_QUERY },
       {
-        name: "REGION_EXPOSURE",
+        name: "REGION_SEED_PARTS",
         purpose:
-          "Revenue exposed per region, via both routes: plants located there, and raw materials the region supplies to parts made elsewhere.",
-        cypher: overview.REGION_EXPOSURE_QUERY,
+          "Every part a region can disrupt and how much of that part's supply it holds, via both routes: plants located there, and raw materials it supplies to parts built elsewhere.",
+        cypher: overview.REGION_SEED_PARTS_QUERY,
       },
+      {
+        name: "PART_PRODUCT_CLOSURE",
+        purpose:
+          "The whole part-to-product closure, computed once. The only traversal in the app that expands from the unbound side, because there is no bound side.",
+        cypher: overview.PART_PRODUCT_CLOSURE_QUERY,
+      },
+      { name: "REGION_ASSET_COUNTS", purpose: "Plant and material counts per region.", cypher: overview.REGION_ASSET_COUNTS_QUERY },
     ],
   },
   {

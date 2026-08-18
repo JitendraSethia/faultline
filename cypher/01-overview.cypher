@@ -50,7 +50,16 @@ WITH part,
      count(DISTINCT supplier) AS supplierCount,
      count(DISTINCT owner) AS ownerCount,
      count(DISTINCT region) AS regionCount
-WHERE facilityCount >= 2 AND (ownerCount = 1 OR regionCount = 1)
+// Two distinct findings, deliberately not merged:
+//
+//   sameOwner  - two or more *separate vendors* whose ownership chains end at
+//                one company. The vendor count matters: a part built at two
+//                plants of a single supplier was never dual-sourced, so
+//                flagging it would be noise, not insight.
+//   sameRegion - two or more plants, whoever owns them, in one geography.
+//                Independent owners are no defence against an earthquake.
+WHERE (supplierCount >= 2 AND ownerCount = 1)
+   OR (facilityCount >= 2 AND regionCount = 1)
 RETURN count(part) AS concentrationFindings
 ;
 
@@ -61,35 +70,44 @@ WHERE NOT (leaf)-[:CONTAINS]->()
 RETURN max(length(path)) AS deepestBomLevels
 ;
 
-// REGION_EXPOSURE
-//   Revenue exposed per region, via both routes: plants located there, and raw
-//   materials the region supplies to parts made elsewhere.
+// REGION_META
+//   Region attributes, for display.
 MATCH (region:Region)
-OPTIONAL MATCH (region)<-[:LOCATED_IN]-(facility:Facility)
-WITH region, collect(DISTINCT facility) AS facilities
-OPTIONAL MATCH (region)<-[:SOURCED_FROM]-(material:Material)
-WITH region, facilities, collect(DISTINCT material) AS materials
-
-// Route 1: parts physically built here.
-OPTIONAL MATCH (seedPart:Part)-[:MADE_AT]->(f:Facility)-[:LOCATED_IN]->(region)
-WITH region, facilities, materials, collect(DISTINCT seedPart) AS builtHere
-
-// Route 2: parts that consume a material this region supplies.
-OPTIONAL MATCH (materialPart:Part)-[:REQUIRES]->(m:Material)-[:SOURCED_FROM]->(region)
-WITH region, facilities, materials, builtHere + collect(DISTINCT materialPart) AS seeds
-
-UNWIND seeds AS seed
-OPTIONAL MATCH (product:Product)-[:CONTAINS*1..6]->(seed)
-WITH region, facilities, materials, collect(DISTINCT product) AS products
 RETURN region.code AS code,
        region.name AS name,
        region.country AS country,
        region.geopoliticalRisk AS geopoliticalRisk,
-       region.naturalHazardRisk AS naturalHazardRisk,
-       size(facilities) AS facilityCount,
-       size(materials) AS materialCount,
-       size(products) AS productCount,
-       reduce(total = 0.0, p IN products | total + p.monthlyRevenueUsd) AS revenueAtRiskUsd
-ORDER BY revenueAtRiskUsd DESC, facilityCount DESC
-LIMIT $limit
+       region.naturalHazardRisk AS naturalHazardRisk
+;
+
+// REGION_SEED_PARTS
+//   Every part a region can disrupt and how much of that part's supply it
+//   holds, via both routes: plants located there, and raw materials it
+//   supplies to parts built elsewhere.
+MATCH (part:Part)-[made:MADE_AT]->(:Facility)-[:LOCATED_IN]->(region:Region)
+WITH region, part, sum(made.sharePct) AS lostPct
+RETURN region.code AS regionCode, part.partNumber AS partNumber, lostPct
+UNION ALL
+MATCH (part:Part)-[:REQUIRES]->(:Material)-[sourced:SOURCED_FROM]->(region:Region)
+WITH region, part, max(sourced.globalSharePct) AS lostPct
+RETURN region.code AS regionCode, part.partNumber AS partNumber, lostPct
+;
+
+// PART_PRODUCT_CLOSURE
+//   The whole part-to-product closure, computed once. The only traversal in
+//   the app that expands from the unbound side, because there is no bound
+//   side.
+MATCH (product:Product)-[:CONTAINS*1..6]->(part:Part)
+RETURN part.partNumber AS partNumber,
+       product.sku AS sku,
+       product.monthlyRevenueUsd AS monthlyRevenueUsd
+;
+
+// REGION_ASSET_COUNTS
+//   Plant and material counts per region.
+MATCH (region:Region)
+OPTIONAL MATCH (region)<-[:LOCATED_IN]-(facility:Facility)
+WITH region, count(DISTINCT facility) AS facilityCount
+OPTIONAL MATCH (region)<-[:SOURCED_FROM]-(material:Material)
+RETURN region.code AS code, facilityCount, count(DISTINCT material) AS materialCount
 ;

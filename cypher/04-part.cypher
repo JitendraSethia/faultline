@@ -63,7 +63,7 @@ RETURN usedIn,
 
 // PART_PRODUCTS
 //   Finished goods it ends up inside, and how many levels away.
-MATCH path = (product:Product)-[:CONTAINS*1..6]->(:Part {partNumber: $partNumber})
+MATCH path = (:Part {partNumber: $partNumber})<-[:CONTAINS*1..6]-(product:Product)
 WITH product, min(length(path)) AS hops
 RETURN product.sku AS sku,
        product.name AS name,

@@ -29,9 +29,21 @@
   --color-sulphur: #e3b23c;
   --color-sulphur-dim: #6b5219;
 
-  --font-display: var(--font-archivo), "Archivo", system-ui, sans-serif;
-  --font-sans: var(--font-instrument), "Instrument Sans", system-ui, sans-serif;
-  --font-mono: var(--font-dm-mono), "DM Mono", ui-monospace, monospace;
+  /*
+    Verdana throughout.
+
+    It was drawn for legibility on screen rather than for elegance on paper:
+    a large x-height, wide apertures, generous default letter spacing, and
+    unambiguous 1/l/I and 0/O. At the small sizes this interface leans on -
+    10 and 11 px labels in dense tables - that matters more than character.
+
+    It is also a system font, so nothing is downloaded and there is no
+    render-blocking request or font-swap flash. Geneva and DejaVu Sans are the
+    closest metric matches on macOS and Linux respectively.
+  */
+  --font-display: Verdana, Geneva, "DejaVu Sans", Tahoma, sans-serif;
+  --font-sans: Verdana, Geneva, "DejaVu Sans", Tahoma, sans-serif;
+  --font-mono: Verdana, Geneva, "DejaVu Sans", Tahoma, sans-serif;
 
   --radius-xs: 2px;
   --radius-sm: 3px;
@@ -45,23 +57,29 @@ body {
   background-color: var(--color-ground);
   color: var(--color-bone);
   font-family: var(--font-sans);
-  font-feature-settings: "cv05", "ss01";
   -webkit-font-smoothing: antialiased;
+}
+
+/* Verdana has no monospaced variant, so figures in tables are held in column
+   with tabular numerals instead of a fixed advance width. */
+.tabular-nums,
+table {
+  font-variant-numeric: tabular-nums;
 }
 
 /* Stratigraphic legend labels: small, wide-tracked, mono, like a survey column. */
 .stratum-label {
   font-family: var(--font-mono);
-  font-size: 10px;
-  letter-spacing: 0.14em;
+  font-size: 9.5px;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--color-lichen-dim);
 }
 
 .eyebrow {
   font-family: var(--font-mono);
-  font-size: 10px;
-  letter-spacing: 0.16em;
+  font-size: 9.5px;
+  letter-spacing: 0.09em;
   text-transform: uppercase;
   color: var(--color-lichen-dim);
 }
@@ -69,7 +87,9 @@ body {
 .display {
   font-family: var(--font-display);
   font-weight: 700;
-  letter-spacing: -0.03em;
+  /* Verdana is already wide; tight tracking closes its apertures and undoes
+     the legibility it was chosen for. Just off zero. */
+  letter-spacing: -0.01em;
 }
 
 /* One orchestrated moment: the rupture propagates upward when a scenario loads. */
@@ -87,14 +107,21 @@ body {
   }
 }
 
+/*
+  Opacity only, deliberately.
+
+  This class is applied to SVG <g> elements that are positioned with a
+  `transform="translate(x, y)"` attribute. The CSS `transform` *property* wins
+  over that presentation attribute, so animating translateY here - or resetting
+  it to `none` under reduced motion - silently collapses every node in the
+  diagram to the origin. Learned the hard way.
+*/
 @keyframes settle {
   from {
     opacity: 0;
-    transform: translateY(6px);
   }
   to {
     opacity: 1;
-    transform: translateY(0);
   }
 }
 
@@ -115,7 +142,6 @@ body {
     animation: none;
     stroke-dashoffset: 0;
     opacity: 1;
-    transform: none;
   }
 }
 

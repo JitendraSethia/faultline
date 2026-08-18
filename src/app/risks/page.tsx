@@ -95,21 +95,25 @@ function ConcentrationTable({ findings }: { findings: ConcentrationFinding[] }) 
   return (
     <Panel
       eyebrow="Two or more plants that are not actually independent"
-      title={`${findings.length} findings`}
+      title={`Top ${findings.length} findings`}
       bodyClassName=""
     >
       <p className="border-b border-rule px-4 py-3 text-[12px] leading-relaxed text-lichen">
-        A part is flagged when its plants roll up to a single ultimate owner through any number of ownership hops, or
-        when every plant sits in one region. The vendor names are often unrelated to the parent, which is exactly why a
-        name-matching check in a spreadsheet misses these.
+        A part is flagged when two or more <em className="not-italic text-bone">separate vendors</em> roll up to one
+        ultimate owner through any number of ownership hops, or when every plant sits in one region. Vendor names are
+        often unrelated to the parent, which is exactly why a name-matching check in a spreadsheet misses these.
+        Ordered by severity first — sharing an owner <em className="not-italic text-bone">and</em> a region is worse than
+        either alone — then by revenue. Capacitors and resistors dominate the list because that is where the real
+        concentration is: a third of the passive catalogue is bought from two vendors that share a parent.
       </p>
       <ScrollArea>
-        <table className="w-full min-w-[900px] border-collapse">
+        <table className="w-full min-w-[980px] border-collapse">
           <thead>
             <tr>
               <Th>Part</Th>
               <Th>Why it is flagged</Th>
               <Th>Rolls up to</Th>
+              <Th align="right">Vendors</Th>
               <Th align="right">Plants</Th>
               <Th align="right">Products</Th>
               <Th align="right">Revenue exposed</Th>
@@ -127,7 +131,10 @@ function ConcentrationTable({ findings }: { findings: ConcentrationFinding[] }) 
                 <Td>
                   <div className="flex flex-wrap gap-1.5">
                     {finding.sameOwner && (
-                      <Tag tone="loss" title={`${finding.supplierCount} suppliers, ${finding.ownerCount} owner`}>
+                      <Tag
+                        tone="loss"
+                        title={`${finding.supplierCount} separate vendors, ${finding.ownerCount} ultimate owner`}
+                      >
                         same owner
                       </Tag>
                     )}
@@ -143,8 +150,11 @@ function ConcentrationTable({ findings }: { findings: ConcentrationFinding[] }) 
                   <span className="text-[13px]">{finding.ultimateOwners.join(", ")}</span>
                   <p className="mt-1 text-[11px] text-lichen-dim">{finding.regions.join(" · ")}</p>
                 </Td>
-                <Td align="right" mono>
+                <Td align="right" mono className={finding.sameOwner ? "text-magma" : ""}>
                   {finding.supplierCount}
+                </Td>
+                <Td align="right" mono>
+                  {finding.facilityCount}
                 </Td>
                 <Td align="right" mono>
                   {count(finding.productCount)}
@@ -171,7 +181,7 @@ function SoleSourceTable({ findings }: { findings: SoleSourceFinding[] }) {
   }
 
   return (
-    <Panel eyebrow="One plant, nowhere else to go" title={`${findings.length} findings`} bodyClassName="">
+    <Panel eyebrow="One plant, nowhere else to go" title={`Top ${findings.length} findings`} bodyClassName="">
       <p className="border-b border-rule px-4 py-3 text-[12px] leading-relaxed text-lichen">
         Ranked by the revenue of every finished good that transitively contains the part, not by part count. A
         sole-sourced screw and a sole-sourced processor are both single points; only one of them matters.

@@ -100,7 +100,7 @@ ORDER BY lostSharePct DESC, name
 //   Every sub-assembly that transitively contains an affected part.
 MATCH (seed:Part)
 WHERE seed.partNumber IN $seedPartNumbers
-MATCH (ancestor:Part)-[:CONTAINS*1..6]->(seed)
+MATCH (seed)<-[:CONTAINS*1..6]-(ancestor:Part)
 RETURN DISTINCT ancestor.partNumber AS partNumber,
                 ancestor.name AS name,
                 ancestor.category AS category
@@ -111,7 +111,7 @@ RETURN DISTINCT ancestor.partNumber AS partNumber,
 //   recorded.
 MATCH (seed:Part)
 WHERE seed.partNumber IN $seedPartNumbers
-MATCH path = (product:Product)-[:CONTAINS*1..6]->(seed)
+MATCH path = (seed)<-[:CONTAINS*1..6]-(product:Product)
 WITH product, seed, min(length(path)) AS hops
 WITH product,
      collect({partNumber: seed.partNumber, hops: hops}) AS via,

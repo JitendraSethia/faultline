@@ -1,26 +1,10 @@
 import type { Metadata } from "next";
-import { Archivo, Instrument_Sans, DM_Mono } from "next/font/google";
 import { Masthead } from "@/components/masthead";
 import "./globals.css";
 
-// Loaded through next/font so the files are self-hosted and there is no
-// render-blocking request to a third-party font CDN.
-const archivo = Archivo({
-  subsets: ["latin"],
-  variable: "--font-archivo",
-  weight: ["600", "700", "800"],
-});
-
-const instrument = Instrument_Sans({
-  subsets: ["latin"],
-  variable: "--font-instrument",
-});
-
-const dmMono = DM_Mono({
-  subsets: ["latin"],
-  variable: "--font-dm-mono",
-  weight: ["300", "400", "500"],
-});
+// No webfont is loaded at all. The interface is set in Verdana, which ships with
+// every desktop OS, so there is nothing to download, nothing to block the first
+// paint, and no flash of fallback text. The stacks live in globals.css.
 
 export const metadata: Metadata = {
   title: "Faultline - supply chain rupture analysis",
@@ -30,7 +14,7 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={`${archivo.variable} ${instrument.variable} ${dmMono.variable}`}>
+    <html lang="en">
       <body className="min-h-dvh antialiased">
         <Masthead />
         <main className="mx-auto w-full max-w-[1680px] px-5 pb-24 pt-6 lg:px-8">{children}</main>

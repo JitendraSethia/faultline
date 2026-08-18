@@ -30,7 +30,6 @@ export interface Overview {
   soleSourcedParts: number;
   concentrationFindings: number;
   deepestBomLevels: number;
-  topExposedRegions: RegionExposure[];
 }
 
 export interface RegionExposure {
@@ -161,6 +160,7 @@ export interface ConcentrationFinding {
   partNumber: string;
   name: string;
   category: string;
+  facilityCount: number;
   supplierCount: number;
   ownerCount: number;
   regionCount: number;

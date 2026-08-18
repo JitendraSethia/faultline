@@ -28,8 +28,10 @@ with the official Neo4j JavaScript driver.
 - [The queries that matter](#the-queries-that-matter)
 - [Running it](#running-it)
 - [Project structure](#project-structure)
+- [What broke against the real instance](#what-broke-against-the-real-instance)
 - [Engineering notes](#engineering-notes)
 - [About the data](#about-the-data)
+- [Screenshots](#screenshots)
 
 ---
 
@@ -118,9 +120,15 @@ WITH part,
      count(DISTINCT supplier) AS supplierCount,
      count(DISTINCT owner)    AS ownerCount,
      count(DISTINCT region)   AS regionCount
-WHERE facilityCount >= 2 AND (ownerCount = 1 OR regionCount = 1)
+WHERE (supplierCount >= 2 AND ownerCount = 1)   // separate vendors, one owner
+   OR (facilityCount >= 2 AND regionCount = 1)  // independent owners, one geography
 RETURN part
 ```
+
+The vendor count in the first branch is doing real work. A part built at two
+plants of the *same* supplier was never dual-sourced in the first place, so
+flagging it would be noise. The finding is specifically about two vendor numbers
+a buyer believes are independent.
 
 Read what that asks for: climb an ownership chain of unknown length, from each of
 several starting points, keep only the roots, and then compare the roots *to each
@@ -233,11 +241,11 @@ demo rather than at load time.
 
 | | Count |
 | --- | --- |
-| Nodes | 756 |
-| Relationships | 2,634 |
+| Nodes | 757 |
+| Relationships | 2,635 |
 | Regions | 38 |
 | Materials | 24 |
-| Suppliers | 49 (7 corporate groups, 18 subsidiary links) |
+| Suppliers | 50 (7 corporate groups, 19 subsidiary links) |
 | Facilities | 58 |
 | Parts | 559 |
 | Products | 11 |
@@ -365,7 +373,7 @@ npm run seed
 ```
 
 This applies 7 uniqueness constraints and 7 indexes, clears any existing data in
-bounded batches, and writes 756 nodes and 2,634 relationships through
+bounded batches, and writes 757 nodes and 2,635 relationships through
 `UNWIND $rows` in chunks of 400. It finishes with a verification query and prints
 what the database actually contains.
 
@@ -390,6 +398,8 @@ npm run dev            # http://localhost:3000
 | `npm run typecheck` | `tsc --noEmit` |
 | `npm run lint` | ESLint |
 | `npm run cypher:export` | Regenerate `cypher/` from the query constants |
+| `npm run profile` | Time every query against your instance, flagging slow ones |
+| `npm run screenshots` | Regenerate `docs/screenshots/` (needs `npm run dev` running) |
 
 ### Deploying to Vercel
 
@@ -418,7 +428,9 @@ faultline/
 │   │   ├── rng.ts               Seeded PRNG - the dataset is byte-identical every run
 │   │   └── dataset.ts           Pure function: catalogue -> row arrays, with validation
 │   ├── seed.ts                  The only file here that touches the database
-│   └── export-cypher.ts         Generates cypher/ from the query constants
+│   ├── export-cypher.ts         Generates cypher/ from the query constants
+│   ├── profile.ts               Times every query against the live instance
+│   └── screenshots.ts           Regenerates the README screenshots
 └── src/
     ├── app/
     │   ├── api/                 Route handlers - one concern each
@@ -449,6 +461,76 @@ nothing above that layer knows the database exists.** A React component receives
 plain objects with plain numbers.
 
 ---
+
+## What broke against the real instance
+
+Three things worked locally in theory and did not survive contact with a live
+CognoDB instance. They are worth reading because each one changed the code.
+
+### 1. A portability bug that returned 200 and no data
+
+The original region-exposure query combined a grouping key and an aggregate
+inside a single expression:
+
+```cypher
+WITH region, facilities, materials, builtHere + collect(DISTINCT materialPart) AS seeds
+```
+
+Neo4j accepts this. CognoDB's engine evaluates it to `null`, so `seeds` was
+null, `UNWIND null` produced no rows, every region fell out, and the endpoint
+returned a cheerful `200` with an empty list. No error anywhere.
+
+Splitting the aggregation and the concatenation into separate projections fixes
+it, and reads better:
+
+```cypher
+WITH region, facilities, materials, builtHere, collect(DISTINCT materialPart) AS viaMaterial
+WITH region, facilities, materials, builtHere + viaMaterial AS seeds
+```
+
+The general rule this taught: **keep aggregates in their own projection.** The
+codebase now follows it everywhere.
+
+### 2. Traversal direction mattered by 3×
+
+`(product)-[:CONTAINS*1..6]->(seed)` and `(seed)<-[:CONTAINS*1..6]-(product)`
+are the same query. Against the real instance they were not the same speed.
+Written product-first, the planner expanded forward from all eleven products,
+which fans out combinatorially through a board with two hundred children:
+
+| Formulation | Time (31 seed parts) |
+| --- | --- |
+| `(product:Product)-[:CONTAINS*1..6]->(seed)` | 3,230 ms |
+| `(seed)<-[:CONTAINS*1..6]-(product:Product)` | **1,077 ms** |
+
+The second number is essentially all network latency — the server work dropped
+to about 100 ms. Every traversal in the app now starts from the node the caller
+named. The one deliberate exception is the global part-to-product closure, which
+has no bound side, and it is why that query has its own endpoint.
+
+`npm run profile` times every query against your instance and prints the slow
+ones.
+
+### 3. Round trips are the budget, not query cost
+
+`RETURN 1` takes about 950 ms against this instance. That is pure round-trip
+latency, and it dwarfs almost every query in the application. Optimising Cypher
+further would have been the wrong lever entirely; the fix was to reduce the
+*number* of times we ask.
+
+The simulator was restructured into three waves of concurrent queries instead of
+five sequential stages, and the dashboard's expensive query was moved off
+`/api/overview` onto its own endpoint so the headline counters do not wait for
+it. Measured, end to end:
+
+| | Before | After |
+| --- | --- | --- |
+| Region shock (cold) | 7.7 s | **4.5 s** |
+| Plant shock (cold) | 5.4 s | **3.3 s** |
+| Any endpoint (cached) | — | **~17 ms** |
+
+If you are demoing this, click through the pages once first. Everything is
+cached for 30–60 seconds after the first hit.
 
 ## Engineering notes
 
@@ -552,12 +634,40 @@ the conservative reading and is stated as such in the UI.
 
 ## Screenshots
 
-_Add screenshots here before submitting:_
+Generated with `npm run screenshots` (Playwright, fixed viewport) so they can be
+regenerated after a UI change rather than re-taken by hand.
 
-| Screen | |
-| --- | --- |
-| Overview — the headline finding, computed live | `docs/screenshots/overview.png` |
-| Simulator — rupture propagating through the strata | `docs/screenshots/simulate.png` |
-| Risk register — concentration findings | `docs/screenshots/risks.png` |
-| Product — BOM explosion and critical path | `docs/screenshots/product.png` |
-| Part — sources, ownership and recovery options | `docs/screenshots/part.png` |
+### Overview — the headline finding, computed live
+
+Not a hard-coded headline: it is the top row of a query that ranks every
+single-source part by the revenue that transitively sits above it.
+
+![Overview](docs/screenshots/overview.png)
+
+### Simulator — a rupture propagating up through the strata
+
+The fault is at the bottom, each stratum is a level of assembly, finished goods
+are at the surface. One magnet plant in Baotou reaches all eleven products.
+
+![Simulator](docs/screenshots/simulate.png)
+
+### Simulator — a region shock, including the materials route
+
+Inner Mongolia hits parts that are not built there and whose suppliers are not
+based there. They simply consume neodymium and gallium.
+
+![Region shock](docs/screenshots/simulate-region.png)
+
+### Risk register — concentration findings
+
+Ordered by severity: sharing an owner *and* a region is worse than either alone.
+
+![Risk register](docs/screenshots/risks.png)
+
+### Product — bill-of-materials explosion and critical path
+
+![Product](docs/screenshots/product.png)
+
+### Part — sources, ultimate ownership, and recovery options
+
+![Part](docs/screenshots/part.png)
