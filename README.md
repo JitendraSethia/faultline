@@ -18,6 +18,10 @@ with the official Neo4j JavaScript driver.
 - **Live demo:** _add your Vercel URL here_
 - **Screen recording:** _add your recording link here_
 
+If you would rather read than run: [**docs/PROJECT-GUIDE.md**](docs/PROJECT-GUIDE.md)
+explains the whole thing from first principles, including what the data means and
+why each modelling decision was made.
+
 ---
 
 ## Contents
@@ -416,6 +420,10 @@ runtime has no raw sockets.
 ```
 faultline/
 ├── cypher/                      Generated. Every query the app runs, documented.
+├── docs/
+│   ├── PROJECT-GUIDE.md         The whole project explained in plain language
+│   ├── INTERVIEW.md             Design decisions, defended
+│   └── screenshots/
 ├── scripts/
 │   ├── data/                    The hand-written catalogue
 │   │   ├── regions.ts           38 manufacturing and mining regions with risk scores
