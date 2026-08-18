@@ -15,7 +15,7 @@ answers: *which of our "dual-sourced" parts are only dual-sourced on paper?*
 Built for the Wexa AI take-home assignment, on **CognoDB** (openCypher over Bolt)
 with the official Neo4j JavaScript driver.
 
-- **Live demo:** _add your Vercel URL here_
+- **Live demo:** https://jitendra-sethia-eight.vercel.app/
 - **Screen recording:** _add your recording link here_
 
 If you would rather read than run: [**docs/PROJECT-GUIDE.md**](docs/PROJECT-GUIDE.md)
