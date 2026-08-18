@@ -240,7 +240,7 @@ export function StrataDiagram({ graph, scenarioKey }: { graph: SimulationGraph; 
                   x2={width}
                   y1={stratum.y}
                   y2={stratum.y}
-                  stroke={stratum.tier === 0 ? "var(--color-magma-dim)" : "var(--color-rule)"}
+                  stroke={stratum.tier === 0 ? "var(--color-magma-edge)" : "var(--color-rule)"}
                   strokeWidth={stratum.tier === 0 ? 1.5 : 1}
                 />
               </g>
@@ -266,10 +266,10 @@ export function StrataDiagram({ graph, scenarioKey }: { graph: SimulationGraph; 
                       ? "var(--color-sulphur)"
                       : child.emphasis === "direct" || child.emphasis === "origin"
                         ? "var(--color-magma)"
-                        : "var(--color-rule-bright)"
+                        : "var(--color-trace)"
                   }
                   strokeWidth={lit ? 1.25 : 1}
-                  strokeOpacity={lit ? (edge.kind === "REQUIRES" ? 0.75 : 0.55) : 0.12}
+                  strokeOpacity={lit ? (edge.kind === "REQUIRES" ? 0.8 : 0.62) : 0.14}
                   className="fracture transition-[stroke-opacity] duration-200"
                   style={
                     {
@@ -342,7 +342,7 @@ export function StrataDiagram({ graph, scenarioKey }: { graph: SimulationGraph; 
       <div className="flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-rule px-4 py-3">
         <span className="sr-only">Scroll the diagram horizontally to see every node.</span>
         <Legend swatch="var(--color-magma)" label="Supply removed" />
-        <Legend swatch="var(--color-rule-bright)" label="Carries the damage upward" />
+        <Legend swatch="var(--color-trace)" label="Carries the damage upward" />
         <Legend swatch="var(--color-sulphur)" label="Reached through a raw material" />
         <p className="ml-auto text-[11px] text-lichen-dim">
           {graph.truncated
@@ -356,14 +356,14 @@ export function StrataDiagram({ graph, scenarioKey }: { graph: SimulationGraph; 
 
 const NODE_PALETTE: Record<GraphNode["emphasis"], { fill: string; stroke: string; text: string; meta: string }> = {
   origin: {
-    fill: "var(--color-magma-dim)",
+    fill: "var(--color-magma-tint)",
     stroke: "var(--color-magma)",
     text: "var(--color-bone)",
     meta: "var(--color-magma)",
   },
   direct: {
     fill: "var(--color-shelf)",
-    stroke: "var(--color-magma-dim)",
+    stroke: "var(--color-magma-edge)",
     text: "var(--color-bone)",
     meta: "var(--color-magma)",
   },

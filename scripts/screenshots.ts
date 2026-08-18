@@ -65,7 +65,6 @@ async function main() {
     // The rupture animation is a one-shot reveal; freezing it means the
     // screenshot shows the finished diagram rather than a half-drawn one.
     reducedMotion: "reduce",
-    colorScheme: "dark",
   });
 
   const page = await context.newPage();
@@ -91,12 +90,24 @@ async function main() {
     }
   }
 
+  // One shot in the dark theme, so the README can show the toggle does something
+  // real rather than just asserting it.
+  try {
+    await page.goto(`${BASE}/simulate?kind=region&id=CN-IMN`, { waitUntil: "networkidle", timeout: 60_000 });
+    await page.evaluate(() => document.documentElement.setAttribute("data-theme", "dark"));
+    await page.waitForSelector("text=Raw materials", { timeout: 60_000 });
+    await page.waitForTimeout(600);
+    await page.screenshot({ path: path.join(OUT, "simulate-region-dark.png"), fullPage: true });
+    console.log("simulate-region-dark.png ok  - the same scenario, dark theme");
+  } catch {
+    console.log("simulate-region-dark.png FAILED");
+  }
+
   // Mobile, to prove the layout actually holds up rather than claiming it does.
   const mobile = await browser.newContext({
     viewport: { width: 390, height: 844 },
     deviceScaleFactor: 2,
     reducedMotion: "reduce",
-    colorScheme: "dark",
   });
   const mobilePage = await mobile.newPage();
   try {

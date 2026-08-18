@@ -74,7 +74,7 @@ export function GlobalSearch() {
       />
 
       {open && active && (
-        <div className="absolute right-0 top-full z-50 mt-1.5 w-[22rem] rounded-sm border border-rule bg-crust shadow-2xl shadow-black/60">
+        <div className="absolute right-0 top-full z-50 mt-1.5 w-[22rem] panel-shadow rounded-sm border border-rule bg-crust">
           {searching && hits.length === 0 && (
             <p className="px-3 py-3 font-mono text-[11px] uppercase tracking-[0.12em] text-lichen-dim">Searching</p>
           )}

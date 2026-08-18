@@ -1099,11 +1099,26 @@ When a scenario loads, the cracks draw upward layer by layer, so the rupture
 visibly propagates. This is switched off for anyone whose system requests reduced
 motion.
 
+### Light and dark
+
+There are two themes, and **light is the default**. A button in the top right
+switches to dark, and the choice is remembered next time.
+
+Two details worth being able to explain:
+
+- **The theme is applied before the page is drawn.** A tiny script in the page
+  header reads the saved choice and applies it. If this were done the usual way —
+  in the application code — the page would paint in light first and then flip to
+  dark a moment later, which is the annoying flash you see on many sites.
+- **Each accent colour is defined separately for each theme, rather than being
+  faded.** A red that reads as a warning on near-black is often unreadable on
+  white. So instead of taking one red and making it 25% transparent, each theme
+  mixes its own version: the accent, a border tone, and a background tint.
+
 ### The colours
 
 The palette is drawn from rock and minerals rather than the usual dashboard
-neon — a dark basalt background, bone-coloured text, grey-green for secondary
-information.
+neon — limestone and chalk in the light theme, wet basalt in the dark one.
 
 Three accent colours, each with exactly one meaning, never used decoratively:
 

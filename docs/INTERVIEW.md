@@ -565,6 +565,22 @@ It uses SVG `pathLength="1"`, which normalises any path length to 1 so
 `stroke-dasharray: 1; stroke-dashoffset: 1 → 0` animates exactly without
 measuring the DOM. It's disabled under `prefers-reduced-motion`.
 
+**Q: How does the theme switch work?**
+
+The theme is a `data-theme` attribute on `<html>` that the CSS keys off. Three
+things make it worth a sentence:
+
+1. It is applied by a synchronous script in the document head, before first
+   paint. An effect or a provider runs after the browser has already painted, so
+   a returning visitor who chose dark would see light flash first.
+2. The toggle reads its state with `useSyncExternalStore`, not `useState` in an
+   effect. The theme genuinely lives outside React — in the DOM and in
+   localStorage — and that hook is built for exactly that case. It also avoids
+   the extra render pass, which is why React's lint rules flag the alternative.
+3. Each accent colour is defined three times per theme (accent, border, tint)
+   rather than derived with opacity modifiers, because the same colour at 25%
+   opacity behaves completely differently on paper than on basalt.
+
 **Q: Why those colours?**
 
 The palette is mineral rather than dashboard-neon — basalt ground, bone text,

@@ -81,9 +81,9 @@ export function Tag({
 }) {
   const toneClass = {
     neutral: "border-rule-bright text-lichen",
-    loss: "border-magma-dim bg-magma-dim/25 text-magma",
-    intact: "border-copper-dim bg-copper-dim/25 text-copper",
-    caution: "border-sulphur-dim bg-sulphur-dim/25 text-sulphur",
+    loss: "border-magma-edge bg-magma-tint text-magma",
+    intact: "border-copper-edge bg-copper-tint text-copper",
+    caution: "border-sulphur-edge bg-sulphur-tint text-sulphur",
   }[tone];
 
   return (
@@ -104,7 +104,7 @@ export function SupplyBar({ lostPct, className = "" }: { lostPct: number; classN
   const lost = Math.max(0, Math.min(100, lostPct));
   return (
     <div
-      className={`h-1.5 w-full overflow-hidden rounded-xs bg-copper-dim ${className}`}
+      className={`h-1.5 w-full overflow-hidden rounded-xs bg-copper-edge ${className}`}
       role="img"
       aria-label={`${Math.round(lost)} percent of supply lost`}
     >

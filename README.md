@@ -612,10 +612,18 @@ it rests on to reduce edge crossings, then place. Connections are drawn as
 angular fractures rather than smooth curves, because that is what a crack
 propagating through rock does.
 
-The palette is drawn from rock and mineral rather than dashboard neon, and the
-three accent colours each carry exactly one meaning and are never decorative:
-**magma** is supply that is gone, **copper** is supply that still exists,
-**sulphur** is an option that exists but is not qualified.
+The palette is drawn from rock and mineral rather than dashboard neon —
+limestone in the light theme, wet basalt in the dark one. The three accent
+colours each carry exactly one meaning and are never decorative: **magma** is
+supply that is gone, **copper** is supply that still exists, **sulphur** is an
+option that exists but is not qualified.
+
+Each accent is defined three times per theme — the accent itself, a border tone,
+and a fill tint — rather than being derived with opacity modifiers. A single
+colour at 25% opacity behaves completely differently on paper than on basalt, so
+the themes mix their own tints instead of sharing one. The theme is applied by a
+synchronous script in the document head, before first paint, so a returning
+visitor who chose dark never sees the page flash light first.
 
 ---
 
@@ -679,3 +687,10 @@ Ordered by severity: sharing an owner *and* a region is worse than either alone.
 ### Part — sources, ultimate ownership, and recovery options
 
 ![Part](docs/screenshots/part.png)
+
+### Both themes
+
+Light is the default. Dark is one click away in the masthead and is remembered
+across visits. The same scenario as above, in dark:
+
+![Region shock, dark theme](docs/screenshots/simulate-region-dark.png)

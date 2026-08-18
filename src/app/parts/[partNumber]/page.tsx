@@ -74,7 +74,7 @@ export default function PartPage({ params }: { params: Promise<{ partNumber: str
       </Panel>
 
       {(soleSource || hiddenConcentration || geographicConcentration) && (
-        <div className="rounded-sm border border-magma-dim bg-magma-dim/15 px-4 py-3">
+        <div className="rounded-sm border border-magma-edge bg-magma-tint px-4 py-3">
           <p className="text-[13px] leading-relaxed text-bone">
             {soleSource
               ? `Only ${data.sources[0]?.facilityName} can build this part. Requalifying a second plant takes about ${data.sources[0]?.requalificationWeeks} weeks, so the recovery options below are the whole plan.`

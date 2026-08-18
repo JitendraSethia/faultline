@@ -60,7 +60,7 @@ export default function OverviewPage() {
               style={{ top: `${12 + index * 16}%` }}
             />
           ))}
-          <div className="absolute bottom-[12%] left-0 right-0 border-t border-magma-dim" />
+          <div className="absolute bottom-[12%] left-0 right-0 border-t border-magma-edge" />
         </div>
 
         <div className="relative max-w-3xl px-6 py-10 lg:px-8 lg:py-12">

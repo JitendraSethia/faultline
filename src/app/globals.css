@@ -1,33 +1,58 @@
 @import "tailwindcss";
 
 /*
-  Faultline's visual language is geological.
+  Faultline's visual language is geological, and it now works in two lights.
 
   The subject is stress that accumulates invisibly at one point in a supply
-  network until it ruptures, so the palette is drawn from rock and mineral
-  rather than from the usual analytics-dashboard neon: a basalt ground, bone
-  text, lichen grey for secondary information, and three ore colours that each
-  carry exactly one meaning and are never used decoratively.
+  network until it ruptures, so the palette comes from rock and mineral rather
+  than from the usual analytics-dashboard neon.
 
-    magma   supply that is gone
-    copper  supply that still exists
-    sulphur a caution: an option that exists but is not qualified
+    light  limestone and chalk - paper you would print a survey on
+    dark   wet basalt
+
+  Three ore colours carry meaning and are never used decoratively. They are
+  re-mixed per theme rather than reused, because a colour that reads as a
+  warning on near-black is often illegible on paper:
+
+    magma    supply that is gone
+    copper   supply that still exists
+    sulphur  an option that exists but is not qualified
+
+  Each accent has three tokens: the accent itself (text and strokes), `-edge`
+  for borders, and `-tint` for subtle fills. Defining all three per theme is
+  what lets components use them flat, with no opacity modifiers that would
+  behave differently on a dark ground than on a light one.
+
+  Light is the default. Dark is opt-in through the toggle in the masthead, and
+  the choice is remembered.
 */
 @theme {
-  --color-ground: #0f1210;
-  --color-crust: #161a17;
-  --color-shelf: #1c211d;
-  --color-rule: #252b26;
-  --color-rule-bright: #39423a;
-  --color-bone: #e8e9e3;
-  --color-lichen: #8c9487;
-  --color-lichen-dim: #626a5e;
-  --color-magma: #ff5b3d;
-  --color-magma-dim: #7a2c1d;
-  --color-copper: #5fa8a0;
-  --color-copper-dim: #2c4f4c;
-  --color-sulphur: #e3b23c;
-  --color-sulphur-dim: #6b5219;
+  /* --- light: limestone --------------------------------------------- */
+  --color-ground: #f7f6f2;
+  --color-crust: #ffffff;
+  --color-shelf: #edebe4;
+  --color-rule: #dedbd1;
+  --color-rule-bright: #bcb8aa;
+  --color-bone: #1a1d19;
+  --color-lichen: #565d51;
+  --color-lichen-dim: #6f7568;
+
+  /* Fracture lines in the rupture diagram that carry damage upward without
+     being the source of it. Needs to read as a hairline on either ground, so it
+     cannot just borrow the border colour. */
+  --color-trace: #8a8f80;
+
+  --color-magma: #c2350f;
+  --color-magma-edge: #e6a794;
+  --color-magma-tint: #fbeae4;
+
+  --color-copper: #1f6b63;
+  --color-copper-edge: #9cc7c1;
+  --color-copper-tint: #e4f0ee;
+
+  --color-sulphur: #8a6205;
+  --color-sulphur-edge: #dcc47e;
+  --color-sulphur-tint: #f9f0d8;
 
   /*
     Verdana throughout.
@@ -49,8 +74,36 @@
   --radius-sm: 3px;
 }
 
-html {
+/* --- dark: wet basalt ------------------------------------------------- */
+:root[data-theme="dark"] {
+  --color-ground: #0f1210;
+  --color-crust: #161a17;
+  --color-shelf: #1c211d;
+  --color-rule: #252b26;
+  --color-rule-bright: #39423a;
+  --color-bone: #e8e9e3;
+  --color-lichen: #99a093;
+  --color-lichen-dim: #767e70;
+
+  --color-trace: #454e46;
+
+  --color-magma: #ff5b3d;
+  --color-magma-edge: #7a2c1d;
+  --color-magma-tint: #2b1610;
+
+  --color-copper: #5fa8a0;
+  --color-copper-edge: #2f5450;
+  --color-copper-tint: #13241f;
+
+  --color-sulphur: #e3b23c;
+  --color-sulphur-edge: #6b5219;
+  --color-sulphur-tint: #241c0c;
+
   color-scheme: dark;
+}
+
+:root {
+  color-scheme: light;
 }
 
 body {
@@ -67,7 +120,7 @@ table {
   font-variant-numeric: tabular-nums;
 }
 
-/* Stratigraphic legend labels: small, wide-tracked, mono, like a survey column. */
+/* Stratigraphic legend labels: small, wide-tracked, like a survey column. */
 .stratum-label {
   font-family: var(--font-mono);
   font-size: 9.5px;
@@ -90,6 +143,20 @@ table {
   /* Verdana is already wide; tight tracking closes its apertures and undoes
      the legibility it was chosen for. Just off zero. */
   letter-spacing: -0.01em;
+}
+
+/* Floating panels need a shadow that reads on paper and does not become a black
+   smear on basalt, so the colour is a token rather than a fixed black. */
+.panel-shadow {
+  box-shadow: 0 12px 28px -8px var(--shadow-panel);
+}
+
+:root {
+  --shadow-panel: rgb(26 29 25 / 0.18);
+}
+
+:root[data-theme="dark"] {
+  --shadow-panel: rgb(0 0 0 / 0.6);
 }
 
 /* One orchestrated moment: the rupture propagates upward when a scenario loads. */
@@ -145,9 +212,21 @@ table {
   }
 }
 
+/* Colour transitions on the theme switch, but not on the diagram, where a
+   500 ms cross-fade on two hundred nodes is just jank. */
+body,
+header,
+section,
+table {
+  transition:
+    background-color 160ms ease,
+    border-color 160ms ease,
+    color 160ms ease;
+}
+
 ::selection {
-  background: var(--color-magma-dim);
-  color: var(--color-bone);
+  background: var(--color-magma-tint);
+  color: var(--color-magma);
 }
 
 *:focus-visible {
