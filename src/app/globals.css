@@ -1,26 +1,136 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
+/*
+  Faultline's visual language is geological.
+
+  The subject is stress that accumulates invisibly at one point in a supply
+  network until it ruptures, so the palette is drawn from rock and mineral
+  rather than from the usual analytics-dashboard neon: a basalt ground, bone
+  text, lichen grey for secondary information, and three ore colours that each
+  carry exactly one meaning and are never used decoratively.
+
+    magma   supply that is gone
+    copper  supply that still exists
+    sulphur a caution: an option that exists but is not qualified
+*/
+@theme {
+  --color-ground: #0f1210;
+  --color-crust: #161a17;
+  --color-shelf: #1c211d;
+  --color-rule: #252b26;
+  --color-rule-bright: #39423a;
+  --color-bone: #e8e9e3;
+  --color-lichen: #8c9487;
+  --color-lichen-dim: #626a5e;
+  --color-magma: #ff5b3d;
+  --color-magma-dim: #7a2c1d;
+  --color-copper: #5fa8a0;
+  --color-copper-dim: #2c4f4c;
+  --color-sulphur: #e3b23c;
+  --color-sulphur-dim: #6b5219;
+
+  --font-display: var(--font-archivo), "Archivo", system-ui, sans-serif;
+  --font-sans: var(--font-instrument), "Instrument Sans", system-ui, sans-serif;
+  --font-mono: var(--font-dm-mono), "DM Mono", ui-monospace, monospace;
+
+  --radius-xs: 2px;
+  --radius-sm: 3px;
 }
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+html {
+  color-scheme: dark;
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background-color: var(--color-ground);
+  color: var(--color-bone);
+  font-family: var(--font-sans);
+  font-feature-settings: "cv05", "ss01";
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Stratigraphic legend labels: small, wide-tracked, mono, like a survey column. */
+.stratum-label {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--color-lichen-dim);
+}
+
+.eyebrow {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--color-lichen-dim);
+}
+
+.display {
+  font-family: var(--font-display);
+  font-weight: 700;
+  letter-spacing: -0.03em;
+}
+
+/* One orchestrated moment: the rupture propagates upward when a scenario loads. */
+@keyframes fracture {
+  from {
+    stroke-dashoffset: var(--fracture-length);
+    opacity: 0;
+  }
+  20% {
+    opacity: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+    opacity: 1;
+  }
+}
+
+@keyframes settle {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.fracture {
+  stroke-dasharray: var(--fracture-length);
+  animation: fracture 620ms cubic-bezier(0.16, 0.84, 0.44, 1) both;
+  animation-delay: var(--fracture-delay, 0ms);
+}
+
+.settle {
+  animation: settle 380ms cubic-bezier(0.16, 0.84, 0.44, 1) both;
+  animation-delay: var(--settle-delay, 0ms);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fracture,
+  .settle {
+    animation: none;
+    stroke-dashoffset: 0;
+    opacity: 1;
+    transform: none;
+  }
+}
+
+::selection {
+  background: var(--color-magma-dim);
+  color: var(--color-bone);
+}
+
+*:focus-visible {
+  outline: 2px solid var(--color-copper);
+  outline-offset: 2px;
+}
+
+/* Thin scrollbars so a horizontally scrolling diagram does not shout. */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-rule-bright) transparent;
 }
